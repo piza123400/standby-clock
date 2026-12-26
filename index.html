@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101313">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Stilltime — Standby Clock</title>
+<style>
+*{box-sizing:border-box}
+:root{font-family:Arial,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;color-scheme:dark;--bg:#0d1115;--fg:#f3eee2;--accent:#e5a66e;--muted:#a9a9a4;--halo:rgba(145,92,58,.22);--panel:#151a20;--line:rgba(255,255,255,.14)}
+html,body{width:100%;height:100%;margin:0;overflow:hidden}
+body{background:var(--bg);color:var(--fg);transition:background .7s,color .7s}
+body[data-theme="mint"]{--bg:#101d20;--fg:#e0f8e7;--accent:#8df2b8;--muted:#8ba9a3;--halo:rgba(42,157,128,.20);--panel:#17282b}
+body[data-theme="paper"]{color-scheme:light;--bg:#eae6dc;--fg:#252923;--accent:#984b34;--muted:#65685f;--halo:rgba(190,146,98,.25);--panel:#f9f6ee;--line:rgba(30,36,30,.16)}
+body[data-theme="night"]{--bg:#050505;--fg:#b84b38;--accent:#b84b38;--muted:#844337;--halo:transparent;--panel:#191312;--line:rgba(220,90,65,.2)}
+body[data-theme="lilac"]{--bg:#181322;--fg:#f1e9ff;--accent:#d7a6fa;--muted:#b3a5c8;--halo:rgba(131,72,190,.25);--panel:#251d32}
+.ambient{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:-1}
+.glow{position:absolute;inset:-35%;background:radial-gradient(ellipse at 52% 54%,var(--halo) 0%,transparent 45%);animation:drift 18s ease-in-out infinite alternate}
+.glow.two{inset:-75% -30% -45%;opacity:.6;animation:drift 24s ease-in-out infinite alternate-reverse}
+@keyframes drift{0%{transform:translate(-8%,-4%) rotate(-8deg)}100%{transform:translate(9%,6%) rotate(10deg)}}
+.stage{height:100%;height:100dvh;display:grid;place-items:center;padding:clamp(18px,5vw,70px);position:relative}
+.clock{width:min(100%,1160px);text-align:center;display:flex;align-items:center;flex-direction:column;gap:clamp(16px,3vh,35px);position:relative}
+.date{font-size:clamp(14px,2.1vw,24px);letter-spacing:.06em;color:var(--muted);font-weight:500}
+.digits{display:flex;align-items:center;justify-content:center;white-space:nowrap;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.085em;line-height:1;font-size:min(22vw,35vh,260px);gap:.03em;margin-right:.065em}
+.digit{width:.55em;height:1.12em;overflow:hidden;position:relative;display:inline-block;text-align:center}
+.digit span{position:absolute;inset:0;display:grid;place-items:center;line-height:1.12;letter-spacing:-.085em}
+.digit .enter{animation:enter .5s cubic-bezier(.22,.7,.24,1) both}
+.digit .leave{animation:leave .5s cubic-bezier(.22,.7,.24,1) both}
+@keyframes enter{from{transform:translateY(90%);opacity:0;filter:blur(7px)}to{transform:translateY(0);opacity:1;filter:blur(0)}}
+@keyframes leave{from{transform:translateY(0);opacity:1}to{transform:translateY(-90%);opacity:0;filter:blur(7px)}}
+.colon{color:var(--accent);font-size:.72em;line-height:1;animation:pulse 2s ease-in-out infinite;transform:translateY(-.08em);margin:0 .065em}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+.secondline{display:flex;align-items:center;gap:18px;width:min(52%,500px);font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
+.progress{height:2px;flex:1;background:var(--line);position:relative;border-radius:10px;overflow:hidden}
+.progress i{height:100%;display:block;width:0;background:var(--accent);border-radius:10px}
+.seconds{width:2ch;flex:none;font-weight:600}
+.period{display:none;color:var(--accent);font-size:clamp(12px,2vw,20px);letter-spacing:.08em}
+body.twelve .period{display:block}
+body.no-seconds .secondline{visibility:hidden}
+.analog{display:none;position:relative;width:min(58vh,66vw,590px);aspect-ratio:1;flex:none}
+body[data-face="analog"] .analog{display:block}
+body[data-face="analog"] .digital{display:none}
+body[data-face="analog"] .clock{gap:clamp(14px,2.5vh,28px)}
+.analog svg{width:100%;height:100%;display:block;overflow:visible}
+.analog text{font-size:15px;fill:var(--muted);font-weight:500;text-anchor:middle;dominant-baseline:middle;font-variant-numeric:tabular-nums}
+.analog .major{stroke:var(--fg);stroke-width:2.4;opacity:.8;stroke-linecap:round}
+.analog .minor{stroke:var(--muted);stroke-width:1.15;opacity:.4;stroke-linecap:round}
+.analog .hour,.analog .minute,.analog .second{transform-origin:160px 160px;stroke-linecap:round}
+.analog .hour{stroke:var(--fg);stroke-width:7}
+.analog .minute{stroke:var(--fg);stroke-width:4}
+.analog .second{stroke:var(--accent);stroke-width:1.8}
+body.no-seconds .analog .second{visibility:hidden}
+.digital{display:contents}
+body[data-face="orbit"] .digits{font-size:min(15vw,23vh,190px)}
+.orbit{display:none;position:absolute;inset:50% auto auto 50%;width:min(76vh,88vw,770px);aspect-ratio:1;border:1px solid var(--line);border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;z-index:-1}
+body[data-face="orbit"] .orbit{display:block}
+.orbit:after{content:"";position:absolute;inset:9%;border:1px dashed var(--line);border-radius:50%}
+.orbit .runner{position:absolute;inset:-1px;border:1px solid transparent;border-top-color:var(--accent);border-radius:50%;animation:orbit 15s linear infinite}
+.orbit .runner:before{content:"";position:absolute;left:50%;top:-4px;width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 20px var(--accent)}
+@keyframes orbit{to{transform:rotate(360deg)}}
+.toolbar{position:fixed;bottom:max(22px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;gap:5px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:40px;padding:6px;box-shadow:0 8px 35px #0002;transition:opacity .35s,transform .35s;z-index:3}
+body.idle .toolbar{opacity:0;pointer-events:none;transform:translate(-50%,12px)}
+body.idle{cursor:none}
+button,select{font:inherit;color:inherit}
+button{border:0;cursor:pointer;background:none}
+.toolbar button{width:42px;height:42px;display:grid;place-items:center;border-radius:50%;color:var(--muted)}
+.toolbar button:hover,.toolbar button:focus-visible,.toolbar button[aria-pressed="true"]{background:var(--line);color:var(--fg)}
+button:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.toolbar svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+.panel{position:fixed;bottom:calc(max(22px,env(safe-area-inset-bottom)) + 66px);left:50%;transform:translateX(-50%);width:min(340px,calc(100vw - 28px));max-height:calc(100dvh - 115px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:21px;box-shadow:0 16px 65px #0005;z-index:4}
+.panel[hidden]{display:none}
+.panel h2{font-size:17px;margin:0 0 16px;font-weight:600}
+.panel label{font-size:13px;color:var(--muted);display:block;margin:15px 0 8px}
+.options{display:flex;gap:6px}
+.options button{color:var(--muted);font-size:13px;flex:1;border:1px solid var(--line);border-radius:9px;padding:10px 4px}
+.options button.selected{color:var(--fg);border-color:var(--accent)}
+.swatches{display:flex;gap:11px;margin:10px 0 18px}
+.swatches button{width:37px;height:37px;flex:none;border-radius:50%;background:var(--swatch);border:1px solid #8887;outline-offset:4px}
+.swatches button.selected{outline:2px solid var(--accent)}
+.switchrow{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-top:1px solid var(--line);font-size:13px}
+.switchrow input{accent-color:var(--accent);width:18px;height:18px;margin:0;cursor:pointer}
+.status{font-size:12px;line-height:1.5;color:var(--muted);margin-top:6px}
+.toast{position:fixed;bottom:calc(max(22px,env(safe-area-inset-bottom)) + 67px);left:50%;transform:translateX(-50%);z-index:5;color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 16px;font-size:13px;text-align:center;max-width:90%;display:none}
+.toast.show{display:block}
+@media (orientation:portrait){.digits{font-size:21vw}.clock{gap:24px}.secondline{width:72%}.date{font-size:16px}.analog{width:min(83vw,58vh)}}
+@media (max-height:450px){.clock{gap:10px}.date{font-size:14px}.toolbar{bottom:10px;padding:3px}.toolbar button{width:34px;height:34px}.toolbar svg{width:18px;height:18px}.analog{width:52vh}.secondline{font-size:10px}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.001s!important;animation-iteration-count:1!important;transition-duration:.001s!important}}
+</style>
+</head>
+<body data-theme="ember" data-face="digital">
+<div class="ambient" aria-hidden="true"><div class="glow"></div><div class="glow two"></div></div>
+<main class="stage" aria-label="현재 시간">
+ <div class="clock" id="clock">
+  <div class="orbit" aria-hidden="true"><div class="runner"></div></div>
+  <div class="date" id="date"></div>
+  <div class="digital">
+   <div class="period" id="period"></div>
+   <div class="digits" id="digits" role="img" aria-label="현재 시간">
+    <div class="digit"></div><div class="digit"></div><div class="colon" aria-hidden="true">:</div><div class="digit"></div><div class="digit"></div>
+   </div>
+   <div class="secondline"><div class="progress"><i id="progress"></i></div><span class="seconds" id="seconds"></span></div>
+  </div>
+  <div class="analog" role="img" aria-label="현재 시간" id="analog">
+   <svg viewBox="0 0 320 320" aria-hidden="true">
+   <circle cx="160" cy="160" r="157" fill="none" stroke="var(--line)" stroke-width="1"/>
+   <g id="ticks"></g>
+   <line class="hour" id="hourHand" x1="160" y1="160" x2="160" y2="89"/>
+   <line class="minute" id="minuteHand" x1="160" y1="160" x2="160" y2="54"/>
+   <line class="second" id="secondHand" x1="160" y1="185" x2="160" y2="31"/>
+   <circle cx="160" cy="160" r="5" fill="var(--accent)"/>
+   </svg>
+  </div>
+ </div>
+</main>
+<div class="toolbar" aria-label="시계 도구">
+ <button id="faceBtn" aria-label="시계 변경" title="시계 변경 (Space)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></button>
+ <button id="themeBtn" aria-label="색상 변경" title="테마 변경 (T)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" stroke="none"/></svg></button>
+ <button id="fullBtn" aria-label="전체 화면" title="전체 화면 (F)"><svg viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5m0 6v5h-5M4 15v5h5"/></svg></button>
+ <button id="settingsBtn" aria-label="설정" title="설정" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2" fill="var(--panel)"/><circle cx="15" cy="12" r="2" fill="var(--panel)"/><circle cx="9" cy="18" r="2" fill="var(--panel)"/></svg></button>
+</div>
+<section class="panel" id="panel" hidden aria-label="시계 설정">
+ <h2>설정</h2>
+ <label>시계 스타일</label>
+ <div class="options" id="faces"><button data-value="digital">디지털</button><button data-value="analog">아날로그</button><button data-value="orbit">오빗</button></div>
+ <label>색상</label>
+ <div class="swatches" id="themes"><button style="--swatch:#d5a274" data-value="ember" aria-label="앰버"></button><button style="--swatch:#8df2b8" data-value="mint" aria-label="민트"></button><button style="--swatch:#eae6dc" data-value="paper" aria-label="페이퍼"></button><button style="--swatch:#b84b38" data-value="night" aria-label="야간"></button><button style="--swatch:#d7a6fa" data-value="lilac" aria-label="라일락"></button></div>
+ <label>시간 형식</label>
+ <div class="options" id="formats"><button data-value="24">24시간</button><button data-value="12">12시간</button></div>
+ <div style="height:13px"></div>
+ <div class="switchrow"><span>초 표시</span><input id="showSeconds" type="checkbox" aria-label="초 표시"></div>
+ <div class="switchrow"><span>화면 켜짐 유지</span><input id="keepAwake" type="checkbox" aria-label="화면 켜짐 유지"></div>
+ <div id="wakeStatus" class="status" aria-live="polite"></div>
+ <div class="status">Space 시계 · T 색상 · F 전체 화면</div>
+</section>
+<div class="toast" id="toast" role="status"></div>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const faces=['digital','analog','orbit'],themes=['ember','mint','paper','night','lilac'];
+const defaults={face:'digital',theme:'ember',format:'24',seconds:true,awake:false};
+let prefs={...defaults};
+try{const saved=JSON.parse(localStorage.getItem('stilltime-v1')||'{}');if(saved&&typeof saved==='object')prefs={...defaults,...saved}}catch{}
+if(!faces.includes(prefs.face))prefs.face=defaults.face;
+if(!themes.includes(prefs.theme))prefs.theme=defaults.theme;
+if(!['12','24'].includes(prefs.format))prefs.format='24';
+const digitEls=[...document.querySelectorAll('.digit')];
+const savedDigits=['','','',''];
+let lastSecond=-1,lastDate='',wakeLock=null,requestingWake=false,idleTimer,toastTimer;
+function save(){try{localStorage.setItem('stilltime-v1',JSON.stringify(prefs))}catch{}}
+function apply(){
+ document.body.dataset.face=prefs.face;document.body.dataset.theme=prefs.theme;
+ document.body.classList.toggle('twelve',prefs.format==='12');
+ document.body.classList.toggle('no-seconds',!prefs.seconds);
+ for(const [id,key] of [['faces','face'],['themes','theme'],['formats','format']]){
+  $(id).querySelectorAll('button').forEach(b=>{const selected=b.dataset.value===prefs[key];b.classList.toggle('selected',selected);b.setAttribute('aria-pressed',String(selected))});
+ }
+ $('showSeconds').checked=!!prefs.seconds;$('keepAwake').checked=!!prefs.awake;
+ render(true);save();
+}
+function setDigit(el,value,i,force){
+ if(savedDigits[i]===value&&!force)return;
+ const old=el.querySelector('span:not(.leave)');el.querySelectorAll('.leave').forEach(x=>x.remove());
+ if(old&&savedDigits[i]!==value){old.className='leave';old.addEventListener('animationend',()=>old.remove(),{once:true});setTimeout(()=>old.remove(),600)}
+ else if(old)old.remove();
+ const next=document.createElement('span');next.textContent=value;if(savedDigits[i]!==''&&savedDigits[i]!==value)next.className='enter';el.append(next);savedDigits[i]=value;
+}
+function render(force=false){
+ const now=new Date(),h=now.getHours(),m=now.getMinutes(),s=now.getSeconds(),ms=now.getMilliseconds(),sec=s+ms/1000;
+ if(force||s!==lastSecond){
+  const hour=prefs.format==='12'?(h%12||12):h;
+  const val=String(hour).padStart(2,'0')+String(m).padStart(2,'0');
+  digitEls.forEach((el,i)=>setDigit(el,val[i],i,force));
+  const formatted=val.slice(0,2)+':'+val.slice(2);
+  $('digits').setAttribute('aria-label',formatted);$('analog').setAttribute('aria-label',formatted);
+  $('period').textContent=h<12?'AM':'PM';
+  $('seconds').textContent=String(s).padStart(2,'0');
+  const date=new Intl.DateTimeFormat('ko-KR',{month:'long',day:'numeric',weekday:'long'}).format(now);
+  if(lastDate!==date){$('date').textContent=date;lastDate=date}
+  lastSecond=s;
+ }
+ $('progress').style.width=(sec/60*100)+'%';
+ $('hourHand').style.transform='rotate('+((h%12+m/60+sec/3600)*30)+'deg)';
+ $('minuteHand').style.transform='rotate('+((m+sec/60)*6)+'deg)';
+ $('secondHand').style.transform='rotate('+(sec*6)+'deg)';
+}
+function frame(){render();requestAnimationFrame(frame)}
+const ns='http://www.w3.org/2000/svg';
+for(let i=0;i<60;i++){
+ const a=i*Math.PI/30,major=i%5===0,line=document.createElementNS(ns,'line');
+ const point=(r)=>[160+Math.sin(a)*r,160-Math.cos(a)*r];
+ const [x1,y1]=point(major?137:143),[x2,y2]=point(149);
+ for(const [k,v] of Object.entries({x1,y1,x2,y2,class:major?'major':'minor'}))line.setAttribute(k,v);
+ $('ticks').append(line);
+ if(major){const num=document.createElementNS(ns,'text');const [x,y]=point(120);num.setAttribute('x',x);num.setAttribute('y',y);num.textContent= i===0?12:i/5;$('ticks').append(num)}
+}
+function toast(message){$('toast').textContent=message;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),2800)}
+function wakeUi(){ $('wakeStatus').textContent=!('wakeLock' in navigator)?'이 브라우저에서는 화면 유지 기능을 지원하지 않아요. 기기의 자동 잠금 설정을 확인해 주세요.':wakeLock?'화면 켜짐 유지 중':prefs.awake?'화면 유지 대기 중 · 화면을 다시 터치해 보세요.':'화면 유지 기능은 배터리를 더 사용할 수 있어요.'}
+async function requestWake(){
+ if(!prefs.awake||!('wakeLock' in navigator)||wakeLock||requestingWake||document.visibilityState!=='visible'){wakeUi();return}
+ requestingWake=true;
+ try{const lock=await navigator.wakeLock.request('screen');if(!prefs.awake){await lock.release();return}wakeLock=lock;lock.addEventListener('release',()=>{if(wakeLock===lock)wakeLock=null;wakeUi()});}
+ catch{}finally{requestingWake=false;wakeUi()}
+}
+async function toggleFull(){
+ if(document.fullscreenElement){await document.exitFullscreen?.();return}
+ try{if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();else if(document.documentElement.webkitRequestFullscreen)document.documentElement.webkitRequestFullscreen();else toast('전체 화면 미지원 · 홈 화면에 추가해 실행해 보세요.')}catch{toast('이 브라우저에서 전체 화면을 사용할 수 없어요.')}
+}
+function togglePanel(force){const open=typeof force==='boolean'?force:$('panel').hidden;$('panel').hidden=!open;$('settingsBtn').setAttribute('aria-expanded',String(open));if(!open)document.activeElement?.blur();activity()}
+function activity(){
+ document.body.classList.remove('idle');clearTimeout(idleTimer);
+ if($('panel').hidden)idleTimer=setTimeout(()=>{if($('panel').hidden&&!document.activeElement?.closest('.toolbar:focus-within'))document.body.classList.add('idle')},4500);
+}
+function cycle(key,values){prefs[key]=values[(values.indexOf(prefs[key])+1)%values.length];apply()}
+for(const [id,key] of [['faces','face'],['themes','theme'],['formats','format']])$(id).addEventListener('click',e=>{const b=e.target.closest('button[data-value]');if(b){prefs[key]=b.dataset.value;apply()}});
+$('showSeconds').addEventListener('change',e=>{prefs.seconds=e.target.checked;apply()});
+$('keepAwake').addEventListener('change',async e=>{prefs.awake=e.target.checked;save();if(prefs.awake)await requestWake();else if(wakeLock)await wakeLock.release();wakeUi()});
+$('faceBtn').onclick=()=>{cycle('face',faces);$('faceBtn').blur();activity()};
+$('themeBtn').onclick=()=>{cycle('theme',themes);$('themeBtn').blur();activity()};
+$('fullBtn').onclick=()=>{toggleFull();$('fullBtn').blur();activity()};
+$('settingsBtn').onclick=()=>togglePanel();
+$('panel').addEventListener('focusout',()=>{if($('panel').hidden)activity()});
+document.addEventListener('pointermove',activity,{passive:true});
+document.addEventListener('pointerdown',e=>{activity();if(prefs.awake)requestWake();if(!e.target.closest('.panel,.toolbar')&&!$('panel').hidden)togglePanel(false)},{passive:true});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){render(true);requestWake()}});
+document.addEventListener('fullscreenchange',()=>{$('fullBtn').setAttribute('aria-pressed',String(!!document.fullscreenElement))});
+document.addEventListener('keydown',e=>{
+ activity();if(e.key==='Escape'){togglePanel(false);return}if(/^(BUTTON|INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName))return;
+ if(e.code==='Space'){e.preventDefault();cycle('face',faces)}
+ if(e.key.toLowerCase()==='t')cycle('theme',themes);
+ if(e.key.toLowerCase()==='f')toggleFull();
+});
+apply();wakeUi();requestWake();activity();requestAnimationFrame(frame);
+</script>
+</body>
+</html>
